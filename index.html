@@ -1314,9 +1314,29 @@ nav {
   .excel-add-panel button { flex: 1 1 100%; }
 }
 </style>
+
+<style id="recommendation-system-v2">
+.recommend-wrap{display:grid;gap:16px;color:#29372b}
+.recommend-card{background:#fbfaf5;border:1px solid #dfe3d7;border-radius:14px;padding:15px}
+.recommend-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 14px}
+.recommend-tabs button{border:1px solid #cbd3c3;background:#f4f5ef;color:#42523e;border-radius:9px;padding:9px 12px;font-weight:700;cursor:pointer}
+.recommend-tabs button.active{background:#536b4d;color:white;border-color:#536b4d}
+.recommend-input{width:100%;box-sizing:border-box;border:1px solid #cbd3c3;border-radius:9px;padding:11px;background:#fffef9;color:#26352b;font:inherit}
+.recommend-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid #e7e9e1}
+.recommend-row:last-child{border-bottom:0}
+.recommend-word{font-weight:750;color:#304b38;overflow-wrap:anywhere}
+.recommend-meaning{font-size:.83rem;color:#6b7568;margin-top:3px;overflow-wrap:anywhere}
+.recommend-vote{flex-shrink:0;border:1px solid #718568;border-radius:9px;background:#fff;color:#496143;padding:8px 10px;font-weight:700;cursor:pointer}
+.recommend-vote.voted{background:#e8efe3;color:#345438}
+.recommend-primary{border:0;border-radius:9px;background:#536b4d;color:#fff;padding:11px 15px;font-weight:750;cursor:pointer}
+.recommend-muted{font-size:.83rem;color:#747d70;line-height:1.55}
+.recommend-empty{padding:18px;text-align:center;color:#788173;background:#f4f5ef;border-radius:10px}
+@media(max-width:600px){.recommend-row{align-items:flex-start}.recommend-vote{padding:8px;font-size:.8rem}.recommend-card{padding:12px}}
+</style>
+
 </head>
 <body>
-<div id="site-version-badge" title="사이트 버전 v1.9.1 · 2026-12-04" style="position:fixed;left:12px;bottom:12px;z-index:9998;padding:5px 9px;border:1px solid #d5d0c2;border-radius:999px;background:#f7f4eb;color:#53674e;font:600 11px/1.2 system-ui,sans-serif;box-shadow:0 2px 8px #00000012;">v1.9.1 · 2026-12-04</div>
+<div id="site-version-badge" title="사이트 버전 v2.0.0 · 2026-12-04" style="position:fixed;left:12px;bottom:12px;z-index:9998;padding:5px 9px;border:1px solid #d5d0c2;border-radius:999px;background:#f7f4eb;color:#53674e;font:600 11px/1.2 system-ui,sans-serif;box-shadow:0 2px 8px #00000012;">v2.0.0 · 2026-12-04</div>
 
 <div class="container">
     <header>
@@ -1439,6 +1459,49 @@ nav {
         <div id="tab-study" class="tab-content">
             <div id="studyArea"><div class="empty-state">로그인 상태와 학습 데이터를 확인하고 있어요.</div></div>
         </div>
+
+        <!-- 5. 단어 추천 탭 -->
+        <div id="tab-recommend" class="tab-content">
+            <div class="recommend-wrap">
+                <div>
+                    <h2 style="font-size:1.12rem;margin-bottom:5px;color:#304b38;">👍 단어 추천</h2>
+                    <p class="recommend-muted">함께 추천한 단어가 다음 달 워드 디펜스의 공통 단어가 됩니다. 로그인한 사용자는 여러 단어를 추천할 수 있으며, 같은 단어에는 매월 한 번만 투표할 수 있어요.</p>
+                </div>
+                <div class="recommend-tabs">
+                    <button type="button" class="active" id="recommendSubTabRank" onclick="switchRecommendView('rank')">🏆 추천 랭킹</button>
+                    <button type="button" id="recommendSubTabSearch" onclick="switchRecommendView('search')">🔎 단어 검색·등록</button>
+                    <button type="button" id="recommendSubTabMine" onclick="switchRecommendView('mine')">🙋 내가 추천한 단어</button>
+                </div>
+                <div id="recommendRankView" class="recommend-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <div><h3 style="margin:0;color:#304b38;">이번 달 추천 랭킹</h3><p class="recommend-muted" style="margin:4px 0 0;">추천 수가 많은 순서예요. 동점 단어의 순서는 무작위로 표시돼요.</p></div>
+                        <button type="button" class="folder-btn" onclick="loadRecommendationRanking()">새로고침</button>
+                    </div>
+                    <div id="recommendRankList" style="margin-top:10px;"><div class="recommend-empty">추천 목록을 불러오는 중...</div></div>
+                    <p class="recommend-muted" style="margin:10px 0 0;">이달의 추천 단어 100은 매월 집계 결과로 선정됩니다.</p>
+                </div>
+                <div id="recommendSearchView" class="recommend-card" style="display:none;">
+                    <h3 style="margin:0 0 6px;color:#304b38;">단어 검색 또는 새 단어 등록</h3>
+                    <p class="recommend-muted" style="margin:0 0 12px;">이미 등록된 단어라면 기존 항목에 추천하고, 없다면 새로 등록한 뒤 추천할 수 있어요.</p>
+                    <label for="recommendWordSearch" style="display:block;font-weight:700;margin-bottom:6px;">영어 단어</label>
+                    <input id="recommendWordSearch" class="recommend-input" type="text" maxlength="80" placeholder="예: curious" oninput="searchRecommendationWords()">
+                    <div id="recommendSearchResults" style="margin-top:12px;"><div class="recommend-empty">영어 단어를 검색해 주세요.</div></div>
+                    <div id="recommendNewWordForm" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid #e1e5dc;">
+                        <h4 style="margin:0 0 8px;color:#304b38;">새 단어 등록</h4>
+                        <label for="recommendNewMeaning" style="display:block;font-weight:700;margin-bottom:6px;">한국어 뜻 (품사 표시 포함)</label>
+                        <input id="recommendNewMeaning" class="recommend-input" type="text" maxlength="300" placeholder="예: [형] 호기심이 많은 / [명] 호기심">
+                        <p class="recommend-muted" style="margin:6px 0 10px;">각 뜻 앞에 [명], [형], [부], [동] 등의 품사를 적어 주세요. 여러 뜻은 / 로 구분해요.</p>
+                        <button type="button" class="recommend-primary" onclick="registerAndVoteRecommendation()">단어 등록하고 추천하기</button>
+                    </div>
+                </div>
+                <div id="recommendMineView" class="recommend-card" style="display:none;">
+                    <h3 style="margin:0 0 6px;color:#304b38;">내가 이번 달 추천한 단어</h3>
+                    <p class="recommend-muted" style="margin:0 0 10px;">추천을 취소하면 이번 달 집계에서도 제외돼요.</p>
+                    <div id="recommendMineList"><div class="recommend-empty">목록을 불러오는 중...</div></div>
+                </div>
+                <div id="recommendLoginNotice" class="recommend-muted" style="display:none;padding:10px;background:#fff4e8;border-radius:9px;">단어 추천은 로그인 및 이메일 인증을 완료한 사용자만 이용할 수 있어요. 로그인하지 않아도 추천 랭킹은 열람할 수 있습니다.</div>
+            </div>
+        </div>
     </div>
 
     <nav>
@@ -1453,6 +1516,9 @@ nav {
         </button>
         <button class="nav-btn" onclick="switchTab('study', this)">
             📚 나의 학습실
+        </button>
+        <button class="nav-btn" onclick="switchTab('recommend', this)">
+            👍 단어 추천
         </button>
     </nav>
 </div>
@@ -3264,6 +3330,172 @@ measurementId: "G-P34YLD61N1"
       }
     }
 
+    // ===== 단어 추천 시스템 v2.0.0 =====
+    let recommendationCache = [];
+    let recommendationSearchTimer = null;
+    let activeRecommendView = 'rank';
+    function recommendationMonthKey() {
+        const parts = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Seoul',year:'numeric',month:'2-digit'}).formatToParts(new Date());
+        const y = parts.find(p=>p.type==='year').value;
+        const m = parts.find(p=>p.type==='month').value;
+        return y + '-' + m;
+    }
+    function recommendationWordKey(word) {
+        return encodeURIComponent(String(word||'').trim().normalize('NFKC').toLocaleLowerCase('en-US').replace(/\s+/g,' '));
+    }
+    function validRecommendationMeaning(value) {
+        const allowed = ['명','형','부','동','대','전','접','관','숙','구'];
+        const parts = String(value||'').split('/').map(x=>x.trim()).filter(Boolean);
+        return parts.length > 0 && parts.every(part => {
+            const match = part.match(/^\[([^\]]+)\]\s*\S/);
+            return !!match && allowed.includes(match[1]);
+        });
+    }
+    function switchRecommendView(view) {
+        activeRecommendView = view;
+        ['rank','search','mine'].forEach(key => {
+            document.getElementById('recommend'+({rank:'Rank',search:'Search',mine:'Mine'}[key])+'View').style.display = key===view?'block':'none';
+            document.getElementById('recommendSubTab'+({rank:'Rank',search:'Search',mine:'Mine'}[key])).classList.toggle('active',key===view);
+        });
+        if (view==='rank') loadRecommendationRanking();
+        if (view==='mine') loadMyRecommendations();
+    }
+    function recommendationVoteButton(wordKey, voted, count) {
+        const button=document.createElement('button');
+        button.type='button'; button.className='recommend-vote'+(voted?' voted':'');
+        button.textContent=(voted?'✓ 추천 취소':'👍 추천')+' · '+count;
+        button.onclick=()=>toggleRecommendationVote(wordKey);
+        return button;
+    }
+    function recommendationRow(item, count, voted) {
+        const row=document.createElement('div'); row.className='recommend-row';
+        const info=document.createElement('div'); info.style.minWidth='0';
+        const word=document.createElement('div'); word.className='recommend-word'; word.textContent=item.word||'';
+        const meaning=document.createElement('div'); meaning.className='recommend-meaning'; meaning.textContent=item.meaning||'뜻 미등록';
+        info.append(word,meaning);
+        row.append(info,recommendationVoteButton(item.id,voted,count));
+        return row;
+    }
+    async function getRecommendationVoteState(item, month) {
+        const usersRef=db.collection('wordSuggestions').doc(item.id).collection('months').doc(month).collection('users');
+        const results=await Promise.all([usersRef.get(),currentUser&&currentUser.emailVerified?usersRef.doc(currentUser.uid).get():Promise.resolve(null)]);
+        return {count:results[0].size,voted:!!(results[1]&&results[1].exists)};
+    }
+    async function loadRecommendationRanking() {
+        const list=document.getElementById('recommendRankList');
+        if(!list || !db) { if(list)list.innerHTML='<div class="recommend-empty">Firebase 연결을 확인해 주세요.</div>'; return; }
+        list.innerHTML='<div class="recommend-empty">이번 달 추천 랭킹을 불러오는 중...</div>';
+        try {
+            const month=recommendationMonthKey();
+            const snap=await db.collection('wordSuggestions').get();
+            const items=snap.docs.map(d=>({id:d.id,...d.data()}));
+            const ranked=await Promise.all(items.map(async item=>{
+                const usersRef=db.collection('wordSuggestions').doc(item.id).collection('months').doc(month).collection('users');
+                const voteSnap=await usersRef.get();
+                const voted=!!(currentUser&&currentUser.emailVerified&&voteSnap.docs.some(v=>v.id===currentUser.uid));
+                return {...item,count:voteSnap.size,voted};
+            }));
+            ranked.sort((a,b)=>b.count-a.count);
+            // 추천 수가 같은 단어끼리는 무작위로 섞습니다.
+            for(let i=0;i<ranked.length;){let j=i+1;while(j<ranked.length&&ranked[j].count===ranked[i].count)j++;for(let k=j-1;k>i;k--){const r=i+Math.floor(Math.random()*(k-i+1));[ranked[k],ranked[r]]=[ranked[r],ranked[k]];}i=j;}
+            recommendationCache=ranked;
+            list.innerHTML='';
+            if(!ranked.length){list.innerHTML='<div class="recommend-empty">아직 등록된 추천 단어가 없어요. 첫 단어를 등록해 보세요!</div>';return;}
+            ranked.slice(0,100).forEach((item,index)=>{
+                const row=recommendationRow(item,item.count,item.voted);
+                const rank=document.createElement('span');rank.textContent=(index+1)+'.';rank.style.cssText='font-weight:800;color:#78866e;min-width:25px;';
+                row.insertBefore(rank,row.firstChild);list.appendChild(row);
+            });
+            const notice=document.getElementById('recommendLoginNotice'); if(notice)notice.style.display=currentUser&&currentUser.emailVerified?'none':'block';
+        } catch(error) {
+            console.error('추천 랭킹 불러오기 실패',error);
+            list.innerHTML='<div class="recommend-empty">추천 목록을 불러오지 못했어요. Firestore 보안 규칙을 확인해 주세요.</div>';
+        }
+    }
+    async function toggleRecommendationVote(wordKey) {
+        if(!currentUser || !currentUser.emailVerified){alert('단어 추천은 로그인 및 이메일 인증 후 이용할 수 있어요.');return;}
+        if(isCurrentlySuspended(currentModeration)){alert('현재 활동이 정지되어 추천할 수 없습니다.');return;}
+        if(!db){alert('Firebase 연결을 확인해 주세요.');return;}
+        const month=recommendationMonthKey();
+        const voteRef=db.collection('wordSuggestions').doc(wordKey).collection('months').doc(month).collection('users').doc(currentUser.uid);
+        try {
+            await db.runTransaction(async tx=>{
+                const voteSnap=await tx.get(voteRef);
+                if(voteSnap.exists) tx.delete(voteRef);
+                else tx.set(voteRef,{uid:currentUser.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+            });
+            if(activeRecommendView==='rank') await loadRecommendationRanking();
+            if(activeRecommendView==='mine') await loadMyRecommendations();
+            if(activeRecommendView==='search') await searchRecommendationWords(true);
+        } catch(error) {
+            console.error('추천 처리 실패',error);
+            alert('추천을 처리하지 못했어요. Firestore 보안 규칙을 확인해 주세요.\n'+(error.message||error.code||''));
+        }
+    }
+    async function searchRecommendationWords(force=false) {
+        const input=document.getElementById('recommendWordSearch');
+        const results=document.getElementById('recommendSearchResults');
+        const newForm=document.getElementById('recommendNewWordForm');
+        if(!input||!results||!db)return;
+        if(!force && recommendationSearchTimer)clearTimeout(recommendationSearchTimer);
+        if(!force){recommendationSearchTimer=setTimeout(()=>searchRecommendationWords(true),250);return;}
+        const query=input.value.trim().normalize('NFKC').toLocaleLowerCase('en-US');
+        newForm.style.display='none';
+        if(!query){results.innerHTML='<div class="recommend-empty">영어 단어를 검색해 주세요.</div>';return;}
+        results.innerHTML='<div class="recommend-empty">검색 중...</div>';
+        try {
+            const snap=await db.collection('wordSuggestions').orderBy('normalizedWord').startAt(query).endAt(query+'\uf8ff').limit(20).get();
+            results.innerHTML='';
+            if(snap.empty){results.innerHTML='<div class="recommend-empty">등록된 단어가 없어요. 새 단어로 등록할 수 있어요.</div>';newForm.style.display='block';return;}
+            const month=recommendationMonthKey();
+            for(const doc of snap.docs){
+                const item={id:doc.id,...doc.data()};
+                const state=await getRecommendationVoteState(item,month);
+                results.appendChild(recommendationRow(item,state.count,state.voted));
+            }
+            // 검색어와 정확히 일치하는 결과가 없으면 새 단어 등록도 제안합니다.
+            if(!snap.docs.some(d=>(d.data().normalizedWord||'')===query))newForm.style.display='block';
+        }catch(error){console.error('추천 단어 검색 실패',error);results.innerHTML='<div class="recommend-empty">검색에 실패했어요. Firestore 보안 규칙을 확인해 주세요.</div>';}
+    }
+    async function registerAndVoteRecommendation() {
+        if(!currentUser||!currentUser.emailVerified){alert('새 단어 등록과 추천은 로그인 및 이메일 인증 후 이용할 수 있어요.');return;}
+        const word=document.getElementById('recommendWordSearch').value.trim().normalize('NFKC').replace(/\s+/g,' ');
+        const meaning=document.getElementById('recommendNewMeaning').value.trim();
+        if(!/^[A-Za-z][A-Za-z '\-]*$/.test(word)){alert('영어 단어를 입력해 주세요.');return;}
+        if(!validRecommendationMeaning(meaning)){alert('한국어 뜻마다 [명], [형], [부], [동] 등의 품사 표시를 붙여 주세요. 여러 뜻은 / 로 구분해요.');return;}
+        const key=recommendationWordKey(word);
+        try {
+            const ref=db.collection('wordSuggestions').doc(key);
+            const snap=await ref.get();
+            if(!snap.exists){await ref.set({word,normalizedWord:word.toLocaleLowerCase('en-US'),meaning,createdBy:currentUser.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});}
+            else if((snap.data().normalizedWord||'')!==word.toLocaleLowerCase('en-US')){alert('같은 단어가 이미 등록되어 있어요. 검색 결과에서 추천해 주세요.');return;}
+            document.getElementById('recommendNewMeaning').value='';
+            await toggleRecommendationVote(key);
+            await searchRecommendationWords(true);
+        }catch(error){console.error('추천 단어 등록 실패',error);alert('단어 등록에 실패했어요. Firestore 보안 규칙을 확인해 주세요.\n'+(error.message||error.code||''));}
+    }
+    async function loadMyRecommendations() {
+        const list=document.getElementById('recommendMineList');
+        if(!list)return;
+        if(!currentUser||!currentUser.emailVerified){list.innerHTML='<div class="recommend-empty">내 추천 목록을 보려면 로그인 및 이메일 인증이 필요해요.</div>';return;}
+        if(!db){list.innerHTML='<div class="recommend-empty">Firebase 연결을 확인해 주세요.</div>';return;}
+        list.innerHTML='<div class="recommend-empty">내 추천 목록을 불러오는 중...</div>';
+        try{
+            const month=recommendationMonthKey();
+            const snap=await db.collection('wordSuggestions').get();
+            const mine=[];
+            for(const doc of snap.docs){
+                const usersRef=doc.ref.collection('months').doc(month).collection('users');
+                const votes=await usersRef.get();
+                if(votes.docs.some(v=>v.id===currentUser.uid)){const data=doc.data();mine.push({id:doc.id,...data,count:votes.size});}
+            }
+            list.innerHTML='';
+            if(!mine.length){list.innerHTML='<div class="recommend-empty">이번 달에는 아직 추천한 단어가 없어요.</div>';return;}
+            mine.sort((a,b)=>a.word.localeCompare(b.word));
+            mine.forEach(item=>list.appendChild(recommendationRow(item,item.count,true)));
+        }catch(error){console.error('내 추천 목록 불러오기 실패',error);list.innerHTML='<div class="recommend-empty">목록을 불러오지 못했어요. Firestore 보안 규칙을 확인해 주세요.</div>';}
+    }
+
     loadWordsFromCloud();
 
     function switchTab(tabName, btnElement) {
@@ -3279,6 +3511,8 @@ measurementId: "G-P34YLD61N1"
             renderQuizSetup();
         } else if (tabName === 'study') {
             renderStudyRoom();
+        } else if (tabName === 'recommend') {
+            switchRecommendView('rank');
         }
     }
 
