@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>클라우드 위키 단어장 v1.7.0</title>
+    <title>클라우드 위키 단어장 v1.8.0</title>
     <!-- 파이어베이스 SDK 불러오기 -->
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
@@ -1314,7 +1314,7 @@ nav {
 </style>
 </head>
 <body>
-<div id="site-version-badge" title="사이트 버전 v1.7.0 · 2026-12-04" style="position:fixed;left:12px;bottom:12px;z-index:9998;padding:5px 9px;border:1px solid #d5d0c2;border-radius:999px;background:#f7f4eb;color:#53674e;font:600 11px/1.2 system-ui,sans-serif;box-shadow:0 2px 8px #00000012;">v1.7.0 · 2026-12-04</div>
+<div id="site-version-badge" title="사이트 버전 v1.8.0 · 2026-12-04" style="position:fixed;left:12px;bottom:12px;z-index:9998;padding:5px 9px;border:1px solid #d5d0c2;border-radius:999px;background:#f7f4eb;color:#53674e;font:600 11px/1.2 system-ui,sans-serif;box-shadow:0 2px 8px #00000012;">v1.8.0 · 2026-12-04</div>
 
 <div class="container">
     <header>
@@ -1637,6 +1637,10 @@ nav {
 <div id="folderSearchModal" class="modal-overlay">
     <div class="modal-card">
         <h3>🔍 위키 문서(폴더) 검색</h3>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 12px;">
+          <button class="folder-btn" onclick="createSecretFolder()">🔒 비밀폴더 만들기</button>
+          <button class="folder-btn" onclick="openTrashModal()">🗑️ 휴지통</button>
+        </div>
         <div class="search-box" style="margin-bottom: 12px;">
             <input type="text" id="folderSearchInput" placeholder="🔍 폴더 이름 검색..." oninput="filterFolderList()">
         </div>
@@ -1645,6 +1649,25 @@ nav {
             <button class="btn" style="background-color:#94a3b8;" onclick="closeFolderSearchModal()">닫기</button>
         </div>
     </div>
+</div>
+
+<div id="secretFolderManageModal" class="modal-overlay" style="z-index:1400;">
+  <div class="modal-card" style="max-width:560px;">
+    <h3>🔒 비밀폴더 편집자 관리</h3>
+    <p style="font-size:.82rem;color:var(--text-secondary);line-height:1.5;">폴더 소유자만 편집자를 추가하거나 내보낼 수 있어요. UID를 입력한 사람만 이 폴더를 열람하고 편집할 수 있습니다.</p>
+    <div style="display:flex;gap:6px;margin:12px 0;"><input id="secretEditorUidInput" placeholder="추가할 사용자의 UID" style="flex:1;min-width:0;"><button class="folder-btn" onclick="addSecretFolderEditor()">편집자 추가</button></div>
+    <div id="secretEditorList" style="max-height:260px;overflow:auto;"></div>
+    <div class="modal-btns"><button class="btn" style="background:#94a3b8;" onclick="closeSecretFolderManage()">닫기</button></div>
+  </div>
+</div>
+
+<div id="trashModal" class="modal-overlay" style="z-index:1401;">
+  <div class="modal-card" style="max-width:600px;max-height:85vh;overflow:auto;">
+    <h3>🗑️ 폴더 휴지통</h3>
+    <p style="font-size:.82rem;color:var(--text-secondary);margin:6px 0 12px;">삭제한 날부터 7일 이내에 복구할 수 있어요. 7일이 지나면 복구할 수 없으며, 휴지통을 열 때 만료된 항목이 영구 삭제됩니다.</p>
+    <div id="trashFolderList"></div>
+    <div class="modal-btns"><button class="btn" style="background:#94a3b8;" onclick="document.getElementById('trashModal').style.display='none'">닫기</button></div>
+  </div>
 </div>
 
 <!-- 폴더 역사(히스토리) 모달 창 -->
@@ -1854,7 +1877,7 @@ measurementId: "G-P34YLD61N1"
         auth.onAuthStateChanged((user) => {
             currentUser = user;
             personalLearningReady = false;
-            if (!user) personalLearning = { favorites: [], wrongWords: {}, stats: { total: 0, correct: 0, learnedWords: [], streak: 0, lastStudyDate: '' }, review: {} };
+            if (!user) { personalLearning = { favorites: [], wrongWords: {}, stats: { total: 0, correct: 0, learnedWords: [], streak: 0, lastStudyDate: '' }, review: {} }; if (typeof currentFolderMeta !== 'undefined' && currentFolderMeta.isSecret === true) { words=[]; histories=[]; reports=[]; currentFolderMeta={}; if(typeof updateActiveView==='function') updateActiveView(); } }
             currentModeration = null;
             if (moderationUnsubscribe) { moderationUnsubscribe(); moderationUnsubscribe = null; }
             if (user && db) {
@@ -1878,6 +1901,9 @@ measurementId: "G-P34YLD61N1"
     let words = [];
     let histories = [];
     let reports = [];
+    let currentFolderMeta = {};
+    let folderMetaCache = {};
+    let secretManageFolderId = null;
     let wrongWordsList = [];
     let personalLearning = { favorites: [], wrongWords: {}, stats: { total: 0, correct: 0, learnedWords: [], streak: 0, lastStudyDate: '' }, review: {} };
     let personalLearningReady = false;
@@ -2437,6 +2463,8 @@ measurementId: "G-P34YLD61N1"
             const ref = db.collection('vocab_folders').doc(currentFolder);
             const doc = await ref.get();
             const data = doc.exists ? doc.data() : {};
+            currentFolderMeta = data || {};
+            if (data.deletedAt) { alert('삭제된 폴더입니다. 휴지통에서 복구한 뒤 이용해 주세요.'); loadFromLocalFallback(); return; }
             words = Array.isArray(data.words) ? data.words : [];
             reports = Array.isArray(data.reports) ? data.reports : [];
             let legacy = Array.isArray(data.histories) ? data.histories : [];
@@ -2458,9 +2486,13 @@ measurementId: "G-P34YLD61N1"
                 await ref.set({ histories: firebase.firestore.FieldValue.delete() }, { merge: true });
             }
             histories = cloudHistory.sort((a,b) => historyTimeValue(b) - historyTimeValue(a)).slice(0,100);
-            localStorage.setItem('vocab_folder_' + currentFolder, JSON.stringify(words));
-            localStorage.setItem('vocab_history_' + currentFolder, JSON.stringify(histories));
-            localStorage.setItem('vocab_reports_' + currentFolder, JSON.stringify(reports));
+            if (data.isSecret !== true) {
+              localStorage.setItem('vocab_folder_' + currentFolder, JSON.stringify(words));
+              localStorage.setItem('vocab_history_' + currentFolder, JSON.stringify(histories));
+              localStorage.setItem('vocab_reports_' + currentFolder, JSON.stringify(reports));
+            } else {
+              localStorage.removeItem('vocab_folder_' + currentFolder); localStorage.removeItem('vocab_history_' + currentFolder); localStorage.removeItem('vocab_reports_' + currentFolder); localStorage.removeItem('current_vocab_folder');
+            }
             statusSpan.textContent = '☁️ 연동됨 (' + currentFolder + ')';
             updateActiveView();
         } catch (error) {
@@ -2479,6 +2511,7 @@ measurementId: "G-P34YLD61N1"
     }
 
     function loadFromLocalFallback() {
+        if (currentFolderMeta && currentFolderMeta.isSecret === true) { words=[]; histories=[]; reports=[]; document.getElementById('syncStatus').textContent='🔒 비밀폴더 · 클라우드 연결 필요'; updateActiveView(); return; }
         const savedWords = localStorage.getItem('vocab_folder_' + currentFolder);
         const savedHistories = localStorage.getItem('vocab_history_' + currentFolder);
         const savedReports = localStorage.getItem('vocab_reports_' + currentFolder);
@@ -2520,7 +2553,7 @@ measurementId: "G-P34YLD61N1"
         modal.style.display='flex'; list.innerHTML='<div class="empty-state">단어장을 불러오는 중...</div>';
         try {
             let rows=[];
-            if(db){ const snap=await db.collection('vocab_folders').get(); snap.forEach(d=>{const data=d.data()||{};rows.push({name:d.id,count:Array.isArray(data.words)?data.words.length:0,updatedAt:data.updatedAt&&data.updatedAt.toDate?data.updatedAt.toDate():new Date(data.updatedAt||0)});}); }
+            if(db){ const snap=await db.collection('vocab_folders').where('isSecret','==',false).get(); snap.forEach(d=>{const data=d.data()||{};if(data.deletedAt)return;rows.push({name:d.id,count:Array.isArray(data.words)?data.words.length:0,updatedAt:data.updatedAt&&data.updatedAt.toDate?data.updatedAt.toDate():new Date(data.updatedAt||0)});}); }
             else { for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key&&key.startsWith('vocab_folder_')){try{const arr=JSON.parse(localStorage.getItem(key)||'[]');rows.push({name:key.slice('vocab_folder_'.length),count:Array.isArray(arr)?arr.length:0,updatedAt:new Date(0)});}catch(_){}}} }
             rows=rows.filter(x=>x.name).sort((a,b)=>b.count-a.count||b.updatedAt-a.updatedAt).slice(0,12);
             if(!rows.length){list.innerHTML='<div class="empty-state">아직 추천할 단어장이 없어요.</div>';return;}
@@ -2538,27 +2571,37 @@ measurementId: "G-P34YLD61N1"
     function openFolderSearchModal() {
         document.getElementById('folderSearchInput').value = '';
         document.getElementById('folderSearchModal').style.display = 'flex';
-        
-        let foldersSet = new Set();
-        foldersSet.add(currentFolder);
-        
-        for (let i = 0; i < localStorage.length; i++) {
-            let key = localStorage.key(i);
-            if (key.startsWith('vocab_folder_')) {
-                foldersSet.add(key.replace('vocab_folder_', ''));
-            }
+        allFolderNames = [];
+        folderMetaCache = {};
+        renderFolderList([]);
+        if (!db) {
+          for (let i=0;i<localStorage.length;i++) { const k=localStorage.key(i); if(k&&k.startsWith('vocab_folder_')) allFolderNames.push(k.slice(13)); }
+          allFolderNames.sort((a,b)=>a.localeCompare(b,'ko')); renderFolderList(allFolderNames); return;
         }
-
-        allFolderNames = Array.from(foldersSet);
-        renderFolderList(allFolderNames);
-        if (db) {
-            db.collection('vocab_folders').get().then(snapshot => {
-                snapshot.forEach(doc => foldersSet.add(doc.id));
-                allFolderNames = Array.from(foldersSet).sort((a, b) => a.localeCompare(b, 'ko'));
-                const keyword = document.getElementById('folderSearchInput').value.toLowerCase().trim();
-                renderFolderList(allFolderNames.filter(name => name.toLowerCase().includes(keyword)));
-            }).catch(error => console.warn('클라우드 문서 목록 조회 실패:', error));
+        const uid=currentUser && currentUser.emailVerified ? currentUser.uid : null;
+        // 기존 공개 폴더에는 isSecret 필드가 없으므로, 기존 보안 규칙이 유지되는 동안 루트 관리자가 한 번 표시값을 보정합니다.
+        const migrateLegacy = isRootAdmin() ? db.collection('vocab_folders').get().then(async snap=>{
+          let batch=db.batch(), n=0;
+          snap.forEach(doc=>{const d=doc.data()||{};if(typeof d.isSecret==='undefined'){batch.set(doc.ref,{isSecret:false},{merge:true});n++;}});
+          if(n) await batch.commit();
+        }) : Promise.resolve();
+        migrateLegacy.then(()=>{
+        const queries=[db.collection('vocab_folders').where('isSecret','==',false)];
+        if(uid){
+          queries.push(db.collection('vocab_folders').where('ownerUid','==',uid));
+          queries.push(db.collection('vocab_folders').where('editorUids','array-contains',uid));
         }
+        Promise.all(queries.map(q=>q.get())).then(snaps=>{
+          const seen=new Set();
+          snaps.forEach((snap,idx)=>snap.forEach(doc=>{const d=doc.data()||{}; if(d.deletedAt)return; if(idx===0 ? d.isSecret===true : d.isSecret!==true)return; seen.add(doc.id); folderMetaCache[doc.id]=d;}));
+          allFolderNames=Array.from(seen).sort((a,b)=>a.localeCompare(b,'ko'));
+          const keyword=document.getElementById('folderSearchInput').value.toLowerCase().trim();
+          renderFolderList(allFolderNames.filter(n=>n.toLowerCase().includes(keyword)));
+        }).catch(error=>{
+          console.error('폴더 목록 조회 실패:',error);
+          document.getElementById('folderListContainer').innerHTML='<div class="empty-state">폴더 목록을 불러오지 못했습니다. 기존 공개 폴더의 isSecret 필드가 false로 설정되어 있는지와 Firestore 규칙을 확인해 주세요.</div>';
+        });
+        }).catch(error=>{console.error('기존 폴더 표시값 이전 실패:',error);document.getElementById('folderListContainer').innerHTML='<div class="empty-state">기존 공개 폴더 이전에 실패했습니다. 보안 규칙 적용 전에 루트 관리자로 한 번 실행해 주세요.</div>';});
     }
 
     function closeFolderSearchModal() {
@@ -2593,10 +2636,14 @@ measurementId: "G-P34YLD61N1"
                 closeFolderSearchModal();
             };
 
+            const meta = folderMetaCache[folderName] || {};
+            openButton.textContent = `${meta.isSecret ? '🔒' : '📁'} ${folderName}${folderName === currentFolder ? '  [현재]' : ''}`;
             const renameButton = document.createElement('button');
             renameButton.type = 'button';
             renameButton.className = 'folder-btn';
             renameButton.textContent = '이름 변경';
+            renameButton.disabled = !!meta.isSecret && (!currentUser || meta.ownerUid !== currentUser.uid);
+            renameButton.style.opacity = renameButton.disabled ? '.4' : '1';
             renameButton.style.cssText = 'flex-shrink:0;padding:7px 8px;font-size:.75rem;background:#E8EDE3;color:#536448;border:1px solid #D8DFD1;';
             renameButton.onclick = (event) => {
                 event.stopPropagation();
@@ -2608,7 +2655,7 @@ measurementId: "G-P34YLD61N1"
             deleteButton.className = 'folder-btn';
             deleteButton.textContent = '삭제';
             deleteButton.style.cssText = 'flex-shrink:0;padding:7px 8px;font-size:.75rem;background:#F5E9E3;color:#914B35;border:1px solid #E8D2C7;';
-            deleteButton.disabled = folderName === currentFolder;
+            deleteButton.disabled = folderName === currentFolder || (!!meta.isSecret && (!currentUser || meta.ownerUid !== currentUser.uid));
             deleteButton.title = folderName === currentFolder ? '현재 사용 중인 폴더는 먼저 다른 폴더로 이동해야 삭제할 수 있습니다.' : '폴더 삭제';
             deleteButton.style.opacity = deleteButton.disabled ? '.45' : '1';
             deleteButton.onclick = (event) => {
@@ -2617,6 +2664,7 @@ measurementId: "G-P34YLD61N1"
             };
 
             row.appendChild(openButton);
+            if (meta.isSecret && currentUser && meta.ownerUid === currentUser.uid) { const manage=document.createElement('button'); manage.type='button'; manage.className='folder-btn'; manage.textContent='권한'; manage.style.cssText='flex-shrink:0;padding:7px 8px;font-size:.75rem;'; manage.onclick=(event)=>{event.stopPropagation();openSecretFolderManage(folderName);}; row.appendChild(manage); }
             row.appendChild(renameButton);
             row.appendChild(deleteButton);
             container.appendChild(row);
@@ -2703,33 +2751,81 @@ measurementId: "G-P34YLD61N1"
     }
 
     async function deleteFolder(folderName) {
-        if (folderName === currentFolder) {
-            alert('현재 사용 중인 폴더는 삭제할 수 없습니다. 먼저 다른 폴더로 이동한 뒤 삭제해 주세요.');
-            return;
-        }
+        if (folderName === currentFolder) { alert('현재 사용 중인 폴더는 삭제할 수 없습니다. 먼저 다른 폴더로 이동해 주세요.'); return; }
         if (checkBanned()) return;
-        const confirmed = confirm(`'${folderName}' 폴더와 그 안의 단어 및 편집 기록을 모두 삭제할까요?\n\n삭제한 폴더는 복구할 수 없습니다.`);
-        if (!confirmed) return;
+        if (!currentUser || !currentUser.emailVerified) { alert('로그인 및 이메일 인증이 필요합니다.'); return; }
+        const meta=folderMetaCache[folderName]||{};
+        if(meta.isSecret && meta.ownerUid!==currentUser.uid){alert('비밀폴더는 소유자만 삭제할 수 있습니다.');return;}
+        if (!confirm(`'${folderName}' 폴더를 휴지통으로 이동할까요?
+7일 이내에 복구할 수 있습니다.`)) return;
         try {
-            if (db) {
-                const ref = db.collection('vocab_folders').doc(folderName);
-                const snap = await ref.get();
-                if (!snap.exists) { alert('삭제할 클라우드 폴더를 찾을 수 없습니다.'); return; }
-                const historySnap=await ref.collection('history').get();
-                if(!historySnap.empty){const batch=db.batch();historySnap.forEach(h=>batch.delete(h.ref));await batch.commit();}
-                await ref.delete();
-            }
-            localStorage.removeItem('vocab_folder_' + folderName);
-            localStorage.removeItem('vocab_history_' + folderName);
-            localStorage.removeItem('vocab_reports_' + folderName);
-            allFolderNames = allFolderNames.filter(name => name !== folderName);
-            const keyword = document.getElementById('folderSearchInput').value.toLowerCase().trim();
-            renderFolderList(allFolderNames.filter(name => name.toLowerCase().includes(keyword)));
-            alert(`'${folderName}' 폴더를 삭제했습니다.`);
-        } catch (error) {
-            console.error('폴더 삭제 실패:', error);
-            alert('폴더를 삭제하지 못했습니다. 로그인 상태와 Firestore 보안 규칙을 확인해 주세요.\n' + (error.message || ''));
-        }
+          if(db){
+            const ref=db.collection('vocab_folders').doc(folderName);
+            await ref.set({deletedAt:firebase.firestore.FieldValue.serverTimestamp(),deletedBy:currentUser.uid,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+          }
+          localStorage.removeItem('vocab_folder_'+folderName); localStorage.removeItem('vocab_history_'+folderName); localStorage.removeItem('vocab_reports_'+folderName);
+          allFolderNames=allFolderNames.filter(n=>n!==folderName);
+          renderFolderList(allFolderNames.filter(n=>n.toLowerCase().includes(document.getElementById('folderSearchInput').value.toLowerCase().trim())));
+          alert(`'${folderName}' 폴더를 휴지통으로 이동했습니다.`);
+        } catch(error){console.error('폴더 삭제 실패:',error);alert('휴지통 이동에 실패했습니다. Firestore 보안 규칙을 확인해 주세요.\n'+(error.message||''));}
+    }
+
+    async function createSecretFolder(){
+      if(!currentUser||!currentUser.emailVerified){alert('비밀폴더를 만들려면 로그인 및 이메일 인증이 필요합니다.');return;}
+      if(checkBanned())return;
+      const name=(prompt('새 비밀폴더 이름을 입력하세요.')||'').trim();
+      if(!name)return; if(name.includes('/')){alert('폴더 이름에는 / 문자를 사용할 수 없습니다.');return;}
+      try{
+        const ref=db.collection('vocab_folders').doc(name); const snap=await ref.get(); if(snap.exists){alert('같은 이름의 폴더가 이미 있습니다.');return;}
+        await ref.set({words:[],reports:[],isSecret:true,ownerUid:currentUser.uid,ownerEmail:currentUser.email||'',editorUids:[],createdAt:firebase.firestore.FieldValue.serverTimestamp(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+        alert('비밀폴더를 만들었습니다. 소유자인 본인과 초대한 편집자만 열람할 수 있습니다.');
+        openFolderSearchModal();
+      }catch(e){console.error(e);alert('비밀폴더 생성 실패: '+(e.message||''));}
+    }
+
+    async function openSecretFolderManage(folderId){
+      secretManageFolderId=folderId; const meta=folderMetaCache[folderId]||{};
+      if(!currentUser||meta.ownerUid!==currentUser.uid){alert('폴더 소유자만 편집자를 관리할 수 있습니다.');return;}
+      document.getElementById('secretEditorUidInput').value='';
+      document.getElementById('secretFolderManageModal').style.display='flex';
+      renderSecretEditorList(meta.editorUids||[]);
+    }
+    function closeSecretFolderManage(){document.getElementById('secretFolderManageModal').style.display='none';secretManageFolderId=null;}
+    function renderSecretEditorList(uids){
+      const box=document.getElementById('secretEditorList'); box.innerHTML='';
+      if(!uids.length){box.innerHTML='<p style="color:var(--text-secondary);font-size:.82rem;">아직 초대한 편집자가 없습니다.</p>';return;}
+      uids.forEach(uid=>{const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--border-color);';const label=document.createElement('code');label.style.cssText='flex:1;overflow-wrap:anywhere;';label.textContent=uid;const btn=document.createElement('button');btn.className='folder-btn';btn.textContent='내보내기';btn.onclick=()=>removeSecretFolderEditor(uid);row.append(label,btn);box.appendChild(row);});
+    }
+    async function addSecretFolderEditor(){
+      const uid=document.getElementById('secretEditorUidInput').value.trim(); if(!uid){alert('사용자 UID를 입력해 주세요.');return;}
+      if(uid===currentUser.uid){alert('소유자는 이미 편집 권한이 있습니다.');return;}
+      try{const ref=db.collection('vocab_folders').doc(secretManageFolderId);const snap=await ref.get();if(!snap.exists||snap.data().ownerUid!==currentUser.uid){alert('소유자 권한을 확인할 수 없습니다.');return;}const list=Array.isArray(snap.data().editorUids)?snap.data().editorUids:[];if(list.includes(uid)){alert('이미 편집자로 등록되어 있습니다.');return;}list.push(uid);await ref.update({editorUids:list,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});folderMetaCache[secretManageFolderId].editorUids=list;document.getElementById('secretEditorUidInput').value='';renderSecretEditorList(list);alert('편집자를 추가했습니다.');}
+      catch(e){console.error(e);alert('편집자 추가 실패: '+(e.message||''));}
+    }
+    async function removeSecretFolderEditor(uid){
+      try{const ref=db.collection('vocab_folders').doc(secretManageFolderId);const snap=await ref.get();if(!snap.exists||snap.data().ownerUid!==currentUser.uid){alert('소유자 권한을 확인할 수 없습니다.');return;}const list=(snap.data().editorUids||[]).filter(x=>x!==uid);await ref.update({editorUids:list,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});folderMetaCache[secretManageFolderId].editorUids=list;renderSecretEditorList(list);alert('편집자를 내보냈습니다.');}
+      catch(e){console.error(e);alert('편집자 퇴출 실패: '+(e.message||''));}
+    }
+
+    async function openTrashModal(){
+      const box=document.getElementById('trashFolderList');box.innerHTML='<p>휴지통을 불러오는 중...</p>';document.getElementById('trashModal').style.display='flex';
+      if(!db||!currentUser||!currentUser.emailVerified){box.innerHTML='<p>로그인 및 이메일 인증이 필요합니다.</p>';return;}
+      try{
+        const uid=currentUser.uid;const qs=[db.collection('vocab_folders').where('isSecret','==',false),db.collection('vocab_folders').where('ownerUid','==',uid)];
+        const snaps=await Promise.all(qs.map(q=>q.get()));const docs=[];snaps.forEach((sn,idx)=>sn.forEach(d=>{const data=d.data()||{};if(data.deletedAt && (idx===0 ? data.isSecret!==true : data.isSecret===true))docs.push(d);}));
+        const now=Date.now();
+        for(const d of docs){const data=d.data();const deleted=data.deletedAt&&data.deletedAt.toDate?data.deletedAt.toDate().getTime():0;if(deleted&&now-deleted>=7*86400000){await permanentlyDeleteFolderDoc(d.ref);continue;} }
+        const alive=docs.filter(d=>{const t=d.data().deletedAt?.toDate?.().getTime?.()||0;return t&&now-t<7*86400000;});
+        box.innerHTML='';if(!alive.length){box.innerHTML='<p style="color:var(--text-secondary);">휴지통이 비어 있습니다.</p>';return;}
+        alive.forEach(d=>{const data=d.data();const t=data.deletedAt.toDate();const left=Math.max(0,7-Math.floor((now-t.getTime())/86400000));const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:8px;padding:9px;border-bottom:1px solid var(--border-color);';const name=document.createElement('b');name.style.flex='1';name.textContent=(data.isSecret?'🔒 ':'📁 ')+d.id+' · '+left+'일 남음';const restore=document.createElement('button');restore.className='folder-btn';restore.textContent='복구';restore.onclick=()=>restoreFolder(d.id);row.append(name,restore);box.appendChild(row);});
+      }catch(e){console.error(e);box.innerHTML='<p>휴지통 조회 실패. Firestore 보안 규칙을 확인해 주세요.</p>';}
+    }
+    async function restoreFolder(folderId){
+      try{const ref=db.collection('vocab_folders').doc(folderId);const snap=await ref.get();if(!snap.exists){alert('폴더를 찾을 수 없습니다.');return;}const data=snap.data();const t=data.deletedAt?.toDate?.().getTime?.()||0;if(!t||Date.now()-t>=7*86400000){await permanentlyDeleteFolderDoc(ref);alert('복구 기한 7일이 지나 영구 삭제되었습니다.');openTrashModal();return;}await ref.update({deletedAt:firebase.firestore.FieldValue.delete(),deletedBy:firebase.firestore.FieldValue.delete(),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});alert('폴더를 복구했습니다.');openTrashModal();
+      }catch(e){console.error(e);alert('복구 실패: '+(e.message||''));}
+    }
+    async function permanentlyDeleteFolderDoc(ref){
+      const hs=await ref.collection('history').get();let batch=db.batch(),count=0;for(const h of hs.docs){batch.delete(h.ref);count++;if(count===400){await batch.commit();batch=db.batch();count=0;}}if(count)await batch.commit();await ref.delete();
     }
 
     function generateDiff(oldWords, newWords) {
@@ -2789,7 +2885,7 @@ measurementId: "G-P34YLD61N1"
 
     function syncToStorage(historyItem = null) {
         if (db) {
-            db.collection('vocab_folders').doc(currentFolder).set({ words, reports, updatedAt: new Date() }, { merge: true })
+            db.collection('vocab_folders').doc(currentFolder).set({ words, reports, updatedAt: new Date(), ...(currentFolderMeta.isSecret === true ? {} : { isSecret:false }) }, { merge: true })
               .then(() => historyItem ? persistHistoryItem(historyItem) : null)
               .then(() => { const status=document.getElementById('syncStatus'); if(status)status.textContent='☁️ 연동됨 ('+currentFolder+')'; })
               .catch((error) => {
@@ -2798,9 +2894,11 @@ measurementId: "G-P34YLD61N1"
                 alert('클라우드 저장에 실패했습니다. Firebase 보안 규칙을 확인해주세요.\n' + (error.message || ''));
               });
         }
-        localStorage.setItem('vocab_folder_' + currentFolder, JSON.stringify(words));
-        localStorage.setItem('vocab_history_' + currentFolder, JSON.stringify(histories.slice(0,100)));
-        localStorage.setItem('vocab_reports_' + currentFolder, JSON.stringify(reports));
+        if (currentFolderMeta.isSecret !== true) {
+          localStorage.setItem('vocab_folder_' + currentFolder, JSON.stringify(words));
+          localStorage.setItem('vocab_history_' + currentFolder, JSON.stringify(histories.slice(0,100)));
+          localStorage.setItem('vocab_reports_' + currentFolder, JSON.stringify(reports));
+        }
     }
 
     // 개인 학습 데이터: user_learning/{uid} 문서에 계정별로 저장합니다.
@@ -3164,11 +3262,13 @@ measurementId: "G-P34YLD61N1"
         };
         histories.unshift(historyItem);
         histories = histories.slice(0,100);
-        await db.collection('vocab_folders').doc(currentFolder).set({ words, reports, updatedAt:new Date() }, { merge:true });
+        await db.collection('vocab_folders').doc(currentFolder).set({ words, reports, updatedAt:new Date(), ...(currentFolderMeta.isSecret === true ? {} : { isSecret:false }) }, { merge:true });
         await persistHistoryItem(historyItem);
-        localStorage.setItem('vocab_folder_'+currentFolder, JSON.stringify(words));
-        localStorage.setItem('vocab_history_'+currentFolder, JSON.stringify(histories));
-        localStorage.setItem('vocab_reports_'+currentFolder, JSON.stringify(reports));
+        if (currentFolderMeta.isSecret !== true) {
+          localStorage.setItem('vocab_folder_'+currentFolder, JSON.stringify(words));
+          localStorage.setItem('vocab_history_'+currentFolder, JSON.stringify(histories));
+          localStorage.setItem('vocab_reports_'+currentFolder, JSON.stringify(reports));
+        }
         const statusSpan=document.getElementById('syncStatus'); if(statusSpan)statusSpan.textContent='☁️ 연동됨 ('+currentFolder+')';
         updateActiveView();
         closeExcelImportModal();
@@ -3512,7 +3612,7 @@ measurementId: "G-P34YLD61N1"
                     const ref = db.collection('vocab_folders').doc(targetName);
                     const existingDoc = await ref.get();
                     if (existingDoc.exists) { alert('같은 이름의 문서가 이미 존재합니다. 다른 이름을 입력해 주세요.'); return; }
-                    await ref.set({ words: JSON.parse(JSON.stringify(selected)), reports: [], updatedAt: new Date() });
+                    await ref.set({ words: JSON.parse(JSON.stringify(selected)), reports: [], isSecret:false, updatedAt: new Date() });
                 } else {
                     if (localStorage.getItem('vocab_folder_' + targetName) !== null) { alert('같은 이름의 로컬 문서가 이미 존재합니다. 다른 이름을 입력해 주세요.'); return; }
                     localStorage.setItem('vocab_folder_' + targetName, JSON.stringify(selected));
