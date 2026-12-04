@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>클라우드 위키 단어장 v1.8.0</title>
+    <title>클라우드 위키 단어장 v1.9.0</title>
     <!-- 파이어베이스 SDK 불러오기 -->
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
@@ -1009,8 +1009,6 @@
         .folder-bar { background: #F1EFE5 !important; }
         .folder-bar .folder-btn { background: #FFFEFB !important; color: #56604D !important; border: 1px solid #D8DCCF !important; box-shadow: none !important; }
         .folder-bar .folder-btn:hover { background: #E9EDE2 !important; color: #46523D !important; }
-        .folder-bar .folder-btn[onclick*="openExcelModal"] { background: #56654A !important; color: #FFFFFF !important; border-color: #56654A !important; }
-        .folder-bar .folder-btn[onclick*="openExcelModal"]:hover { background: #414E37 !important; border-color: #414E37 !important; }
         .folder-bar .folder-btn[onclick*="openHistoryModal"] { background: #E8E2D2 !important; color: #6C5838 !important; border-color: #D9CEB5 !important; }
         .folder-bar .folder-btn[onclick*="openFolderSearchModal"] { background: #FFFEFB !important; color: #56604D !important; }
         .folder-bar .folder-btn[onclick*="openCloneMergeModal"] { background: #E8EDE3 !important; color: #536448 !important; }
@@ -1074,8 +1072,6 @@ button.btn:hover, button.add-sub-btn:hover { background-color: #617250 !importan
 button.folder-btn { background-color: #FFFEFB !important; color: #4F6044 !important; border: 1px solid #A8B39C !important; }
 button.folder-btn:hover { background-color: #E8EDE2 !important; }
 /* Distinct top-level utilities */
-button[onclick="openExcelModal()"] { background: #566A4B !important; color: #FFFFFF !important; border-color: #566A4B !important; }
-button[onclick="openExcelModal()"]:hover { background: #43563A !important; }
 button[onclick="openHistoryModal()"] { background: #B17B36 !important; color: #FFFFFF !important; border-color: #B17B36 !important; }
 button[onclick="openCloneMergeModal()"] { background: #E8E2D2 !important; color: #514C40 !important; border-color: #D4C9B5 !important; }
 button#adminToggleBtn { background: #34382F !important; color: #FFFFFF !important; border-color: #34382F !important; }
@@ -1088,7 +1084,6 @@ button[onclick="mergeFolderData()"] { background: #A65332 !important; color: #FF
 button[onclick^="restoreVersion"] { background: #B17B36 !important; color: #FFFFFF !important; border-color: #B17B36 !important; }
 button[onclick^="deleteReport"] { background: #B94B43 !important; color: #FFFFFF !important; border-color: #B94B43 !important; }
 button[onclick="exportToExcel()"] { background: #566A4B !important; color: #FFFFFF !important; border-color: #566A4B !important; }
-button[onclick="closeExcelModal();openExcelImportModal()"] { background: #A65332 !important; color: #FFFFFF !important; border-color: #A65332 !important; }
 button[onclick="startWrongQuiz()"] { background: #B17B36 !important; color: #FFFFFF !important; border-color: #B17B36 !important; }
 input, select, textarea { background-color: #FFFEFB !important; color: #34382F !important; border-color: #D8D2C6 !important; }
 input:focus, select:focus, textarea:focus { border-color: #748463 !important; box-shadow: 0 0 0 3px rgba(116,132,99,.14) !important; }
@@ -1312,9 +1307,16 @@ nav {
 /* Restore the document-action toolbar to its original beige color. */
 .container .folder-bar { background: #EDE9DE !important; background-color: #EDE9DE !important; }
 </style>
+<style id="excel-actions-v1-9">
+.excel-add-panel button { min-width: 170px; }
+@media (max-width: 600px) {
+  .excel-add-panel { padding: 13px !important; }
+  .excel-add-panel button { flex: 1 1 100%; }
+}
+</style>
 </head>
 <body>
-<div id="site-version-badge" title="사이트 버전 v1.8.0 · 2026-12-04" style="position:fixed;left:12px;bottom:12px;z-index:9998;padding:5px 9px;border:1px solid #d5d0c2;border-radius:999px;background:#f7f4eb;color:#53674e;font:600 11px/1.2 system-ui,sans-serif;box-shadow:0 2px 8px #00000012;">v1.8.0 · 2026-12-04</div>
+<div id="site-version-badge" title="사이트 버전 v1.9.0 · 2026-12-04" style="position:fixed;left:12px;bottom:12px;z-index:9998;padding:5px 9px;border:1px solid #d5d0c2;border-radius:999px;background:#f7f4eb;color:#53674e;font:600 11px/1.2 system-ui,sans-serif;box-shadow:0 2px 8px #00000012;">v1.9.0 · 2026-12-04</div>
 
 <div class="container">
     <header>
@@ -1328,7 +1330,6 @@ nav {
         <button class="folder-btn" style="background-color:var(--primary); color:white;" onclick="openFolderSearchModal()">🔍 폴더검색</button>
         <button class="folder-btn" style="background-color:var(--warning); color:white; border-color:var(--warning);" onclick="openHistoryModal()">📜 역사</button>
         <button class="folder-btn" onclick="openCloneMergeModal()">📋 복제/합치기</button>
-        <button class="folder-btn" style="background-color:#FFF1E8; color:#8F3F1D; border-color:#E8C5B2;" onclick="openExcelModal()">📊 엑셀관리</button>
         <button class="folder-btn" id="adminToggleBtn" style="background-color:#64748b; color:white; border-color:#64748b;" onclick="handleAdminButton()">🔒 관리자</button>
         <button class="folder-btn" id="supportContactBtn" style="background-color:#55745b;color:white;border-color:#55745b;" onclick="openSupportCenter(false)">💬 관리자에게 문의</button>
         <button class="folder-btn" id="adminSupportInboxBtn" style="display:none;background-color:#8b5e3c;color:white;border-color:#8b5e3c;" onclick="openSupportCenter(true)">📨 문의함</button>
@@ -1389,13 +1390,22 @@ nav {
             </div>
 
             <button class="btn" id="addBtn">위키 문서에 기여하기</button>
+
+            <div class="excel-add-panel" style="grid-column:1 / -1;margin-top:18px;padding:16px;border:1px solid #D8DCCF;border-radius:14px;background:#F7F8F3;">
+                <div style="font-weight:750;color:#46543D;margin-bottom:5px;">📊 엑셀로 여러 단어 추가하기</div>
+                <p style="font-size:.84rem;color:#70776B;line-height:1.55;margin-bottom:12px;">엑셀 파일에 정리한 단어를 미리 확인한 뒤 현재 공동 단어장에 한 번에 등록할 수 있어요.</p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn" onclick="openExcelImportModal()">📥 엑셀 단어 가져오기</button>
+                    <button type="button" class="folder-btn" onclick="downloadExcelImportTemplate()">엑셀 양식 다운로드</button>
+                </div>
+            </div>
         </div>
 
         <!-- 2. 단어 목록 탭 -->
         <div id="tab-list" class="tab-content">
             <div class="list-header" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
                 <h2 style="font-size: 1.05rem;">단어 목록 (<span id="wordCount">0</span>개)</h2>
-                <button type="button" class="btn" onclick="openExcelImportModal()" style="background:#52664d;color:#fff;border-color:#52664d;">📥 엑셀 단어 가져오기</button>
+                <button type="button" class="folder-btn" onclick="exportToExcel()">💾 현재 단어장 백업</button>
                 <button type="button" class="folder-btn" onclick="openWordbookRecommendations()">🏆 추천 단어장</button>
             </div>
             
@@ -1618,9 +1628,9 @@ nav {
                 <h4>🎯 퀴즈 풀기 및 오답 노트</h4>
                 <p>등록된 예문 기반의 5지선다 퀴즈를 풀 수 있으며, 틀린 문제는 <b>오답 노트</b>에 자동 저장되어 집중 복습이 가능합니다.</p>
             </div>
-            <div class="manual-item" data-keyword="엑셀 파일 csv 다운로드 업로드 백업">
-                <h4>📊 엑셀 관리</h4>
-                <p><b>[📊 엑셀관리]</b> 버튼을 통해 현재 단어장을 엑셀(.xlsx) 파일로 단어장을 백업하거나 대량 업로드할 수 있습니다.</p>
+            <div class="manual-item" data-keyword="엑셀 파일 다운로드 업로드 백업 단어 추가">
+                <h4>📊 엑셀 파일로 단어 추가 및 백업</h4>
+                <p>여러 단어를 한 번에 추가하려면 <b>[단어 추가]</b> 탭 아래쪽의 <b>[엑셀 단어 가져오기]</b>를 이용하세요. 파일을 선택하면 미리보기에서 중복 여부와 등록할 단어를 확인할 수 있습니다. 현재 단어장을 백업하려면 <b>[단어 목록]</b> 탭의 <b>[현재 단어장 백업]</b>을 누르세요.</p>
             </div>
             <div class="manual-item" data-keyword="역사 버전 되돌리기 히스토리">
                 <h4>📜 편집 역사 및 버전 되돌리기</h4>
@@ -1718,31 +1728,6 @@ nav {
         </div>
         <div class="modal-btns" style="margin-top:16px;">
             <button class="btn" style="background-color:#94a3b8;" onclick="closeCloneMergeModal()">닫기</button>
-        </div>
-    </div>
-</div>
-
-<!-- 엑셀 관리 모달 창: 가져오기와 내보내기 모두 XLSX -->
-<div id="excelModal" class="modal-overlay">
-    <div class="modal-card">
-        <h3>📊 엑셀 단어장 관리</h3>
-        <div class="guide-box" style="display:block;margin-bottom:14px;">
-            <b style="display:block;margin-top:12px;">🖥️ 어떤 앱으로 편집하나요?</b>
-            <p style="margin:5px 0 0;line-height:1.6;font-size:.85rem;">Microsoft Excel, Google 스프레드시트, Mac의 Apple Numbers, 또는 무료 LibreOffice Calc를 사용할 수 있습니다. 설치 없이 쓰려면 <a href="https://www.microsoft365.com/launch/excel" target="_blank" rel="noopener noreferrer">웹용 Excel</a>이나 <a href="https://sheets.google.com" target="_blank" rel="noopener noreferrer">Google 스프레드시트</a>를 이용하세요. Google 스프레드시트에서 편집했다면 <strong>파일 → 다운로드 → Microsoft Excel(.xlsx)</strong>로 저장한 뒤 업로드하세요. 파일을 저장할 때 형식이 <strong>.xlsx</strong>인지 확인해 주세요.</p>
-            <button type="button" class="folder-btn" style="margin-top:10px;" onclick="downloadExcelImportTemplate()">📄 엑셀 작성 양식 다운로드 (.xlsx)</button>
-        </div>
-        <div class="form-group">
-            <label>1. 현재 단어장 백업 (내보내기)</label>
-            <button class="btn" style="background-color:var(--primary);font-size:0.9rem;" onclick="exportToExcel()">📥 엑셀 백업 다운로드 (.xlsx)</button>
-        </div>
-        <hr style="border:0;border-top:1px solid var(--border-color);margin:14px 0;">
-        <div class="form-group">
-            <label>2. 파일로 단어 추가 (가져오기)</label>
-            <button class="btn" style="background-color:var(--primary);font-size:0.9rem;" onclick="closeExcelModal();openExcelImportModal()">📤 엑셀 파일 선택 및 단어 추가 (.xlsx)</button>
-            <p style="font-size:.82rem;color:#68766b;margin-top:8px;">가져오기 전 미리보기에서 중복 단어와 등록할 항목을 확인할 수 있습니다.</p>
-        </div>
-        <div class="modal-btns" style="margin-top:14px;">
-            <button class="btn" style="background-color:#94a3b8;" onclick="closeExcelModal()">닫기</button>
         </div>
     </div>
 </div>
@@ -3715,13 +3700,6 @@ measurementId: "G-P34YLD61N1"
         alert(`총 ${addedCount}개의 새로운 단어가 현재 폴더에 병합되었습니다!`);
     }
 
-    function openExcelModal() { document.getElementById('excelModal').style.display = 'flex'; }
-    function closeExcelModal() { document.getElementById('excelModal').style.display = 'none'; }
-    function toggleCsvGuide() {
-        const box = document.getElementById('csvGuideBox');
-        box.style.display = box.style.display === 'block' ? 'none' : 'block';
-    }
-
     function exportToExcel() {
         if (!words || words.length === 0) { alert('내보낼 단어가 없습니다.'); return; }
         if (!window.XLSX) { alert('엑셀 파일 생성 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.'); return; }
@@ -3740,13 +3718,6 @@ measurementId: "G-P34YLD61N1"
         XLSX.utils.book_append_sheet(workbook, sheet, '단어 입력');
         const safeName = String(currentFolder || '영어단어위키').replace(/[\\/:*?"<>|]/g, '_');
         XLSX.writeFile(workbook, `${safeName}_단어장_백업.xlsx`);
-    }
-
-    function importFromCSV() {
-        // Legacy onclick compatibility: import now uses the same XLSX preview workflow as the template.
-        if (checkBanned()) return;
-        closeExcelModal();
-        openExcelImportModal();
     }
 
     function openReportModal(engText) {
