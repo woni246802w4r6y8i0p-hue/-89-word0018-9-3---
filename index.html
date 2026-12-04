@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>클라우드 위키 단어장</title>
+    <title>클라우드 위키 단어장 v1.7.0</title>
     <!-- 파이어베이스 SDK 불러오기 -->
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
@@ -1038,7 +1038,8 @@
         .word-item h3, .word-item .word-title { color: #41483A; }
         .help-icon-btn { background: #4A5043 !important; border-color: #737C68 !important; }
 
-    </style>
+    .study-stat{padding:12px;border-radius:10px;background:#f2f3eb;text-align:center;display:flex;flex-direction:column;gap:3px}.study-stat b{font-size:1.35rem;color:#40543c}.study-stat span{font-size:.78rem;color:#697568}
+</style>
 
 <style id="role-based-color-fix">
 /* Cream + sage palette with clear visual hierarchy; presentation only. */
@@ -1313,7 +1314,7 @@ nav {
 </style>
 </head>
 <body>
-<div id="site-version-badge" title="사이트 버전 v1.6.7 · 2026-12-04" style="position:fixed;left:12px;bottom:12px;z-index:9998;padding:5px 9px;border:1px solid #d5d0c2;border-radius:999px;background:#f7f4eb;color:#53674e;font:600 11px/1.2 system-ui,sans-serif;box-shadow:0 2px 8px #00000012;">v1.6.7 · 2026-12-04</div>
+<div id="site-version-badge" title="사이트 버전 v1.7.0 · 2026-12-04" style="position:fixed;left:12px;bottom:12px;z-index:9998;padding:5px 9px;border:1px solid #d5d0c2;border-radius:999px;background:#f7f4eb;color:#53674e;font:600 11px/1.2 system-ui,sans-serif;box-shadow:0 2px 8px #00000012;">v1.7.0 · 2026-12-04</div>
 
 <div class="container">
     <header>
@@ -1395,10 +1396,18 @@ nav {
             <div class="list-header" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
                 <h2 style="font-size: 1.05rem;">단어 목록 (<span id="wordCount">0</span>개)</h2>
                 <button type="button" class="btn" onclick="openExcelImportModal()" style="background:#52664d;color:#fff;border-color:#52664d;">📥 엑셀 단어 가져오기</button>
+                <button type="button" class="folder-btn" onclick="openWordbookRecommendations()">🏆 추천 단어장</button>
             </div>
             
             <div class="search-box">
                 <input type="text" id="searchInput" placeholder="🔍 단어 또는 뜻 검색..." oninput="renderWordList()">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px;">
+                <select id="posFilter" onchange="renderWordList()" style="flex:1;min-width:140px;padding:9px;border:1px solid var(--border-color);border-radius:8px;background:#fffef9;color:#26352b;">
+                    <option value="all">모든 품사</option><option value="명">명사 [명]</option><option value="형">형용사 [형]</option><option value="부">부사 [부]</option><option value="동">동사 [동]</option><option value="대">대명사 [대]</option><option value="전">전치사 [전]</option><option value="접">접속사 [접]</option><option value="관">관사 [관]</option><option value="숙">숙어 [숙]</option><option value="구">구 [구]</option>
+                </select>
+                <button type="button" class="folder-btn" onclick="showFavoritesOnly()">★ 즐겨찾기만 보기</button>
+                <button type="button" class="folder-btn" onclick="clearWordFilters()">필터 초기화</button>
             </div>
 
             <div class="sort-controls">
@@ -1416,6 +1425,11 @@ nav {
         <div id="tab-quiz" class="tab-content">
             <div id="quizArea"></div>
         </div>
+
+        <!-- 4. 개인 학습실 -->
+        <div id="tab-study" class="tab-content">
+            <div id="studyArea"><div class="empty-state">로그인 상태와 학습 데이터를 확인하고 있어요.</div></div>
+        </div>
     </div>
 
     <nav>
@@ -1427,6 +1441,9 @@ nav {
         </button>
         <button class="nav-btn" onclick="switchTab('quiz', this)">
             🎯 퀴즈 풀기
+        </button>
+        <button class="nav-btn" onclick="switchTab('study', this)">
+            📚 나의 학습실
         </button>
     </nav>
 </div>
@@ -1802,6 +1819,15 @@ nav {
     </div>
 </div>
 
+<div id="wordbookRecommendModal" class="modal-overlay" style="z-index:1300;">
+  <div class="modal-card" style="max-width:620px;max-height:85vh;overflow:auto;">
+    <h3>🏆 추천 단어장</h3>
+    <p style="font-size:.82rem;color:var(--text-secondary);">공개 단어장의 등록 단어 수와 최근 수정 시점을 기준으로 정렬했어요. 실제 이용자 수 순위는 아니에요.</p>
+    <div id="wordbookRecommendList"><div class="empty-state">단어장을 불러오는 중...</div></div>
+    <div class="modal-btns"><button class="btn" style="background:#94a3b8;" onclick="closeWordbookRecommendations()">닫기</button></div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
     // 파이어베이스 클라우드 데이터베이스 설정
@@ -1827,6 +1853,8 @@ measurementId: "G-P34YLD61N1"
         let moderationUnsubscribe = null;
         auth.onAuthStateChanged((user) => {
             currentUser = user;
+            personalLearningReady = false;
+            if (!user) personalLearning = { favorites: [], wrongWords: {}, stats: { total: 0, correct: 0, learnedWords: [], streak: 0, lastStudyDate: '' }, review: {} };
             currentModeration = null;
             if (moderationUnsubscribe) { moderationUnsubscribe(); moderationUnsubscribe = null; }
             if (user && db) {
@@ -1838,6 +1866,8 @@ measurementId: "G-P34YLD61N1"
             }
             refreshAdminRole();
             updateAuthUI();
+            if (user && user.emailVerified) loadPersonalLearningData();
+            else if (!user) renderStudyRoom();
         });
     } catch (e) {
         console.log("Firebase 로컬모드 작동");
@@ -1849,6 +1879,11 @@ measurementId: "G-P34YLD61N1"
     let histories = [];
     let reports = [];
     let wrongWordsList = [];
+    let personalLearning = { favorites: [], wrongWords: {}, stats: { total: 0, correct: 0, learnedWords: [], streak: 0, lastStudyDate: '' }, review: {} };
+    let personalLearningReady = false;
+    let favoritesOnlyMode = false;
+    let studyCardIndex = 0;
+    let studyCardWords = [];
     // Firebase Authentication UID가 보안 규칙의 ADMIN_UID와 일치해야 관리자 권한이 생깁니다.
     const ADMIN_UID = 'VCaH3aMdfdWL8pKEYjGzNOk9NMO2';
     let isAdminLoggedIn = false;
@@ -2393,31 +2428,54 @@ measurementId: "G-P34YLD61N1"
         loadWordsFromCloud();
     }
 
-    // 클라우드 서버에서 데이터 불러오기 (실시간 연동)
-    function loadWordsFromCloud() {
+    // 단어장 본문은 문서에, 수정 역사는 별도 하위 컬렉션에 저장합니다.
+    async function loadWordsFromCloud() {
         const statusSpan = document.getElementById('syncStatus');
-        if (db) {
-            statusSpan.textContent = "☁️ 클라우드 동기화 중...";
-            db.collection("vocab_folders").doc(currentFolder).get().then((doc) => {
-                if (doc.exists) {
-                    const data = doc.data();
-                    words = data.words || [];
-                    histories = data.histories || [];
-                    reports = data.reports || [];
-                } else {
-                    words = [];
-                    histories = [];
-                    reports = [];
-                }
-                statusSpan.textContent = "☁️ 연동됨 (" + currentFolder + ")";
-                updateActiveView();
-            }).catch((error) => {
-                console.log("클라우드 연동 실패, 로컬 모드로 전환", error);
-                loadFromLocalFallback();
-            });
-        } else {
+        if (!db) { loadFromLocalFallback(); return; }
+        statusSpan.textContent = '☁️ 클라우드 동기화 중...';
+        try {
+            const ref = db.collection('vocab_folders').doc(currentFolder);
+            const doc = await ref.get();
+            const data = doc.exists ? doc.data() : {};
+            words = Array.isArray(data.words) ? data.words : [];
+            reports = Array.isArray(data.reports) ? data.reports : [];
+            let legacy = Array.isArray(data.histories) ? data.histories : [];
+            const historySnap = await ref.collection('history').get();
+            let cloudHistory = [];
+            historySnap.forEach(h => cloudHistory.push({ ...h.data(), id: h.id }));
+            if (cloudHistory.length === 0 && legacy.length) {
+                // 기존 문서에 내장되어 있던 최대 20개 역사를 하위 컬렉션으로 이전합니다.
+                const batch = db.batch();
+                legacy.forEach((item, i) => {
+                    const id = String(item.id || ('legacy_' + Date.now() + '_' + i)).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
+                    batch.set(ref.collection('history').doc(id), { ...item, migratedFromLegacy: true, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+                });
+                await batch.commit();
+                cloudHistory = legacy.map((item, i) => ({ ...item, id: String(item.id || ('legacy_' + i)) }));
+                await ref.set({ words, reports, updatedAt: new Date(), histories: firebase.firestore.FieldValue.delete() }, { merge: true });
+            } else if (legacy.length) {
+                // 하위 컬렉션에 이미 기록이 있으면 오래된 내장 필드만 정리합니다.
+                await ref.set({ histories: firebase.firestore.FieldValue.delete() }, { merge: true });
+            }
+            histories = cloudHistory.sort((a,b) => historyTimeValue(b) - historyTimeValue(a)).slice(0,100);
+            localStorage.setItem('vocab_folder_' + currentFolder, JSON.stringify(words));
+            localStorage.setItem('vocab_history_' + currentFolder, JSON.stringify(histories));
+            localStorage.setItem('vocab_reports_' + currentFolder, JSON.stringify(reports));
+            statusSpan.textContent = '☁️ 연동됨 (' + currentFolder + ')';
+            updateActiveView();
+        } catch (error) {
+            console.error('클라우드 불러오기 실패:', error);
+            statusSpan.textContent = '⚠️ 클라우드 읽기 실패';
+            // 읽기 실패 시 로컬 데이터를 보여주되 클라우드 저장 성공으로 오인시키지 않습니다.
             loadFromLocalFallback();
+            statusSpan.textContent = '⚠️ 로컬 표시 중 · 클라우드 확인 필요';
         }
+    }
+
+    function historyTimeValue(item) {
+        if (item && item.createdAt && typeof item.createdAt.toMillis === 'function') return item.createdAt.toMillis();
+        const parsed = Date.parse(item && item.time || '');
+        return Number.isFinite(parsed) ? parsed : 0;
     }
 
     function loadFromLocalFallback() {
@@ -2456,8 +2514,26 @@ measurementId: "G-P34YLD61N1"
         });
     }
 
+    async function openWordbookRecommendations() {
+        const modal=document.getElementById('wordbookRecommendModal');
+        const list=document.getElementById('wordbookRecommendList');
+        modal.style.display='flex'; list.innerHTML='<div class="empty-state">단어장을 불러오는 중...</div>';
+        try {
+            let rows=[];
+            if(db){ const snap=await db.collection('vocab_folders').get(); snap.forEach(d=>{const data=d.data()||{};rows.push({name:d.id,count:Array.isArray(data.words)?data.words.length:0,updatedAt:data.updatedAt&&data.updatedAt.toDate?data.updatedAt.toDate():new Date(data.updatedAt||0)});}); }
+            else { for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key&&key.startsWith('vocab_folder_')){try{const arr=JSON.parse(localStorage.getItem(key)||'[]');rows.push({name:key.slice('vocab_folder_'.length),count:Array.isArray(arr)?arr.length:0,updatedAt:new Date(0)});}catch(_){}}} }
+            rows=rows.filter(x=>x.name).sort((a,b)=>b.count-a.count||b.updatedAt-a.updatedAt).slice(0,12);
+            if(!rows.length){list.innerHTML='<div class="empty-state">아직 추천할 단어장이 없어요.</div>';return;}
+            recommendedWordbookNames=rows.map(x=>x.name);
+            list.innerHTML=rows.map((x,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid var(--border-color);"><div style="min-width:0;"><b>${i+1}. ${escapeHtml(x.name)}</b><div style="font-size:.78rem;color:var(--text-secondary);">단어 ${x.count}개 · ${x.updatedAt.getTime()?x.updatedAt.toLocaleDateString('ko-KR')+' 수정':'수정일 정보 없음'}</div></div><button class="folder-btn" onclick="openRecommendedWordbookByIndex(${i})">열기</button></div>`).join('');
+        } catch(e){ console.error(e); list.innerHTML='<div class="empty-state">추천 단어장을 불러오지 못했어요. 공개 읽기 권한을 확인해 주세요.</div>'; }
+    }
+    function closeWordbookRecommendations(){document.getElementById('wordbookRecommendModal').style.display='none';}
+    function openRecommendedWordbookByIndex(index){const name=recommendedWordbookNames[index];if(!name)return;document.getElementById('folderInput').value=name;changeFolder();closeWordbookRecommendations();switchTab('list',document.querySelector('.nav-btn[onclick*="list"]'));}
+
     // 폴더 검색 기능 관련 함수들
     let allFolderNames = [];
+    let recommendedWordbookNames = [];
 
     function openFolderSearchModal() {
         document.getElementById('folderSearchInput').value = '';
@@ -2562,7 +2638,21 @@ measurementId: "G-P34YLD61N1"
                 if (!oldSnap.exists) { alert('이름을 변경할 폴더를 찾을 수 없습니다. 목록을 새로고침한 뒤 다시 시도해 주세요.'); return; }
                 const newSnap = await newRef.get();
                 if (newSnap.exists) { alert('같은 이름의 클라우드 폴더가 이미 있습니다.'); return; }
-                await newRef.set(oldSnap.data());
+                const oldData=oldSnap.data()||{};
+                const legacyHistory=Array.isArray(oldData.histories)?oldData.histories:[];
+                delete oldData.histories;
+                await newRef.set(oldData);
+                const oldHistorySnap=await oldRef.collection('history').get();
+                const moveBatch=db.batch();
+                oldHistorySnap.forEach(h=>{moveBatch.set(newRef.collection('history').doc(h.id),h.data());moveBatch.delete(h.ref);});
+                // 이전 버전에서 문서 본문에 보관하던 역사도 새 위치로 옮깁니다.
+                if(oldHistorySnap.empty && legacyHistory.length){
+                    legacyHistory.forEach((item,i)=>{
+                        const id=String(item.id||('legacy_'+Date.now()+'_'+i)).replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,120);
+                        moveBatch.set(newRef.collection('history').doc(id),{...item,migratedFromLegacy:true,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+                    });
+                }
+                if(!oldHistorySnap.empty || legacyHistory.length) await moveBatch.commit();
                 try {
                     await oldRef.delete();
                 } catch (deleteError) {
@@ -2625,6 +2715,8 @@ measurementId: "G-P34YLD61N1"
                 const ref = db.collection('vocab_folders').doc(folderName);
                 const snap = await ref.get();
                 if (!snap.exists) { alert('삭제할 클라우드 폴더를 찾을 수 없습니다.'); return; }
+                const historySnap=await ref.collection('history').get();
+                if(!historySnap.empty){const batch=db.batch();historySnap.forEach(h=>batch.delete(h.ref));await batch.commit();}
                 await ref.delete();
             }
             localStorage.removeItem('vocab_folder_' + folderName);
@@ -2667,47 +2759,139 @@ measurementId: "G-P34YLD61N1"
     }
 
     function saveWordsWithHistory(summaryText) {
-        const timestamp = new Date().toLocaleString();
+        const timestamp = new Date().toLocaleString('ko-KR');
         const previousSnapshot = histories.length > 0 ? histories[0].wordsSnapshot : [];
-        const diffSummaryHtml = generateDiff(previousSnapshot, words);
-
         const newHistoryItem = {
             id: 'hist_' + Date.now() + Math.random().toString(36).substr(2, 5),
-            time: timestamp,
-            editor: editorName,
-            summary: summaryText || '내용 수정',
-            diffHtml: diffSummaryHtml,
+            time: timestamp, editor: editorName, summary: summaryText || '내용 수정',
+            diffHtml: generateDiff(previousSnapshot, words),
             wordsSnapshot: JSON.parse(JSON.stringify(words))
         };
-
         histories.unshift(newHistoryItem);
-        if (histories.length > 20) histories.pop();
-
-        syncToStorage();
+        histories = histories.slice(0, 100);
+        syncToStorage(newHistoryItem);
     }
 
-    function syncToStorage() {
+    async function persistHistoryItem(item) {
+        if (!db || !item) return;
+        const ref = db.collection('vocab_folders').doc(currentFolder).collection('history');
+        await ref.doc(String(item.id)).set({ ...item, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+        const snap = await ref.get();
+        const all = [];
+        snap.forEach(d => all.push({ id:d.id, ...d.data() }));
+        all.sort((a,b) => historyTimeValue(b)-historyTimeValue(a));
+        if (all.length > 100) {
+            const batch = db.batch();
+            all.slice(100).forEach(item => batch.delete(ref.doc(item.id)));
+            await batch.commit();
+        }
+    }
+
+    function syncToStorage(historyItem = null) {
         if (db) {
-            db.collection("vocab_folders").doc(currentFolder).set({
-                words: words,
-                histories: histories,
-                reports: reports,
-                updatedAt: new Date()
-            }).catch((error) => {
+            db.collection('vocab_folders').doc(currentFolder).set({ words, reports, updatedAt: new Date() }, { merge: true })
+              .then(() => historyItem ? persistHistoryItem(historyItem) : null)
+              .then(() => { const status=document.getElementById('syncStatus'); if(status)status.textContent='☁️ 연동됨 ('+currentFolder+')'; })
+              .catch((error) => {
                 console.error('Firestore 저장 실패:', error);
-                document.getElementById('syncStatus').textContent = '⚠️ 클라우드 저장 실패';
-                alert('클라우드 저장에 실패했습니다. Firebase 보안 규칙과 로그인 상태를 확인해주세요.');
-            });
+                const status=document.getElementById('syncStatus'); if(status)status.textContent='⚠️ 클라우드 저장 실패';
+                alert('클라우드 저장에 실패했습니다. Firebase 보안 규칙을 확인해주세요.\n' + (error.message || ''));
+              });
         }
         localStorage.setItem('vocab_folder_' + currentFolder, JSON.stringify(words));
-        localStorage.setItem('vocab_history_' + currentFolder, JSON.stringify(histories));
+        localStorage.setItem('vocab_history_' + currentFolder, JSON.stringify(histories.slice(0,100)));
         localStorage.setItem('vocab_reports_' + currentFolder, JSON.stringify(reports));
+    }
+
+    // 개인 학습 데이터: user_learning/{uid} 문서에 계정별로 저장합니다.
+    function emptyPersonalLearning() {
+        return { favorites: [], wrongWords: {}, stats: { total:0, correct:0, learnedWords:[], streak:0, lastStudyDate:'' }, review:{} };
+    }
+    async function loadPersonalLearningData() {
+        if (!currentUser || !db || currentUser.emailVerified !== true) { personalLearningReady=false; renderStudyRoom(); return; }
+        try {
+            const snap = await db.collection('user_learning').doc(currentUser.uid).get();
+            const data = snap.exists ? snap.data() : {};
+            personalLearning = { ...emptyPersonalLearning(), ...data,
+                stats: { ...emptyPersonalLearning().stats, ...(data.stats || {}) },
+                wrongWords: data.wrongWords || {}, review: data.review || {}, favorites: Array.isArray(data.favorites) ? data.favorites : [] };
+            personalLearningReady = true;
+            renderStudyRoom();
+            if (document.getElementById('tab-list').classList.contains('active')) renderWordList();
+        } catch (e) {
+            console.error('개인 학습 데이터 불러오기 실패:', e);
+            personalLearningReady = false;
+            const area=document.getElementById('studyArea'); if(area)area.innerHTML='<div class="empty-state">개인 학습 데이터를 불러오지 못했어요. Firebase 보안 규칙을 확인해 주세요.</div>';
+        }
+    }
+    let personalSaveQueue = Promise.resolve();
+    function savePersonalLearningData() {
+        if (!currentUser || !db || !personalLearningReady) return Promise.resolve(false);
+        const uid=currentUser.uid;
+        const payload=JSON.parse(JSON.stringify(personalLearning));
+        personalSaveQueue = personalSaveQueue.then(() => db.collection('user_learning').doc(uid).set({ ...payload, updatedAt:firebase.firestore.FieldValue.serverTimestamp() }, { merge:true })).catch(e => { console.error('개인 학습 저장 실패:',e); alert('개인 학습 기록을 클라우드에 저장하지 못했어요. Firebase 보안 규칙을 확인해 주세요.'); return false; });
+        return personalSaveQueue;
+    }
+    function isFavoriteWord(eng) { return personalLearning.favorites.includes(String(eng).toLowerCase()); }
+    async function toggleFavorite(eng) {
+        if (!currentUser || !personalLearningReady) { alert('즐겨찾기는 로그인 및 이메일 인증 후 이용할 수 있어요.'); return; }
+        const key=String(eng).toLowerCase();
+        personalLearning.favorites = isFavoriteWord(key) ? personalLearning.favorites.filter(x=>x!==key) : [...personalLearning.favorites,key];
+        await savePersonalLearningData(); renderWordList(); renderStudyRoom();
+    }
+    function toggleFavoriteByIndex(index) { const item=words[index]; if(item)toggleFavorite(item.eng); }
+    function showFavoritesOnly() { favoritesOnlyMode=true; renderWordList(); }
+    function clearWordFilters() { favoritesOnlyMode=false; const q=document.getElementById('searchInput'); if(q)q.value=''; const p=document.getElementById('posFilter'); if(p)p.value='all'; renderWordList(); }
+    function recordLearningAnswer(q, correct) {
+        if (!currentUser || !personalLearningReady || !q) return;
+        const key=String(q.eng || '').toLowerCase();
+        const stats=personalLearning.stats;
+        stats.total=(stats.total||0)+1; if(correct)stats.correct=(stats.correct||0)+1;
+        const today=new Date().toISOString().slice(0,10);
+        if(stats.lastStudyDate!==today){ const yesterday=new Date(Date.now()-86400000).toISOString().slice(0,10); stats.streak=stats.lastStudyDate===yesterday?(stats.streak||0)+1:1; stats.lastStudyDate=today; }
+        const old=personalLearning.review[key] || { interval:0, dueAt:Date.now(), correct:0, attempts:0 };
+        const reviewWasDue = !old.dueAt || old.dueAt <= Date.now();
+        old.attempts=(old.attempts||0)+1; old.lastReviewed=Date.now();
+        old.wordData={ eng:q.eng, meanings:q.meaningsArray || [q.meaning || ''] };
+        if(correct){ old.correct=(old.correct||0)+1; if(reviewWasDue){ old.interval=Math.min((old.interval||0)+1,5); const days=[1,3,7,14,30][old.interval-1] || 30; old.dueAt=Date.now()+days*86400000; } if(old.interval>=3 && !stats.learnedWords.includes(key))stats.learnedWords.push(key); }
+        else { old.interval=0; old.dueAt=Date.now()+10*60*1000; }
+        personalLearning.review[key]=old;
+        if(!correct){ const prior=personalLearning.wrongWords[key] || { eng:q.eng, meanings:q.meaningsArray || [q.meaning || ''], wrongCount:0, lastWrong:0 }; prior.wrongCount++; prior.lastWrong=Date.now(); prior.quizType=q.quizType; personalLearning.wrongWords[key]=prior; }
+        else if(personalLearning.wrongWords[key]) { personalLearning.wrongWords[key].lastCorrect=Date.now(); personalLearning.wrongWords[key].wrongCount=Math.max(0,personalLearning.wrongWords[key].wrongCount-1); if(personalLearning.wrongWords[key].wrongCount===0)delete personalLearning.wrongWords[key]; }
+        savePersonalLearningData();
+    }
+    function renderStudyRoom() {
+        const area=document.getElementById('studyArea'); if(!area)return;
+        if(!currentUser || currentUser.emailVerified!==true){ area.innerHTML='<div class="empty-state">나의 학습 기록을 저장하려면 로그인하고 이메일 인증을 완료해 주세요.</div>'; return; }
+        if(!personalLearningReady){ area.innerHTML='<div class="empty-state">개인 학습 데이터를 불러오는 중이에요...</div>'; return; }
+        const st=personalLearning.stats, wrong=Object.values(personalLearning.wrongWords||{}), due=Object.entries(personalLearning.review||{}).filter(([k,v])=>v.dueAt<=Date.now());
+        const accuracy=st.total?Math.round(st.correct/st.total*100):0;
+        const favoriteWords=words.filter(w=>isFavoriteWord(w.eng));
+        area.innerHTML=`<div class="quiz-card" style="margin-bottom:12px;"><h3 style="margin:0 0 10px;color:#40543c;">📊 나의 학습 통계</h3><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;"><div class="study-stat"><b>${st.total||0}</b><span>푼 문제</span></div><div class="study-stat"><b>${accuracy}%</b><span>정답률</span></div><div class="study-stat"><b>${(st.learnedWords||[]).length}</b><span>익힌 단어</span></div><div class="study-stat"><b>${st.streak||0}일</b><span>연속 학습</span></div></div></div>
+        <div class="quiz-card" style="margin-bottom:12px;"><h3 style="margin:0 0 8px;color:#40543c;">🗓️ 오늘의 복습</h3><p style="margin:0 0 10px;font-size:.88rem;">복습할 단어 ${due.length}개 · 오답 단어 ${wrong.length}개</p><button class="btn" style="width:100%;background:#748463;color:white;" onclick="startDueReview()" ${due.length?'':'disabled'}>복습 시작</button><button class="folder-btn" style="margin-top:8px;width:100%;" onclick="startPersonalWrongQuiz()" ${wrong.length?'':'disabled'}>오답노트 복습</button></div>
+        <div class="quiz-card" style="margin-bottom:12px;"><h3 style="margin:0 0 8px;color:#40543c;">✍️ 오답노트 (${wrong.length}개)</h3><div style="max-height:180px;overflow:auto;">${wrong.length?wrong.sort((a,b)=>(b.lastWrong||0)-(a.lastWrong||0)).map(w=>`<div style="padding:7px 0;border-bottom:1px solid #eee;"><b>${escapeHtml(w.eng)}</b> · ${escapeHtml((w.meanings||[]).join(' / '))}<span style="display:block;font-size:.76rem;color:#7a806f;">오답 ${w.wrongCount||0}회</span></div>`).join(''):'<p style="font-size:.85rem;color:#778;">아직 저장된 오답이 없어요.</p>'}</div></div>
+                <div class="quiz-card" style="margin-bottom:12px;"><h3 style="margin:0 0 8px;color:#40543c;">★ 즐겨찾기 (${favoriteWords.length}개)</h3><div style="max-height:180px;overflow:auto;">${favoriteWords.length?favoriteWords.map(w=>`<div style="padding:6px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;gap:8px;"><span><b>${escapeHtml(w.eng)}</b> · ${escapeHtml((w.meanings||[]).join(' / '))}</span><button class="folder-btn" onclick="toggleFavoriteByIndex(${words.indexOf(w)})">해제</button></div>`).join(''):'<p style="font-size:.85rem;color:#778;">즐겨찾기한 단어가 없어요.</p>'}</div></div>
+        <div class="quiz-card"><h3 style="margin:0 0 8px;color:#40543c;">🃏 플래시카드</h3><p style="font-size:.85rem;margin:0 0 8px;">현재 단어장의 단어를 카드로 확인해 보세요.</p><button class="btn" style="width:100%;background:#52664d;color:white;" onclick="startFlashcards()" ${words.length?'':'disabled'}>플래시카드 시작</button><div id="flashcardArea"></div></div>`;
+    }
+    function startFlashcards() { studyCardWords=words.slice(); studyCardIndex=0; renderFlashcard(); }
+    function renderFlashcard() { const area=document.getElementById('flashcardArea'); if(!area)return; if(!studyCardWords.length){area.innerHTML='단어가 없어요.';return;} const w=studyCardWords[studyCardIndex]; area.innerHTML=`<div onclick="this.dataset.flip=this.dataset.flip==='1'?'0':'1';this.querySelector('.flashback').style.display=this.dataset.flip==='1'?'block':'none';this.querySelector('.flashfront').style.display=this.dataset.flip==='1'?'none':'block'" data-flip="0" style="cursor:pointer;margin-top:12px;padding:22px;border:1px solid #cbd4c3;border-radius:14px;background:#f7f7ef;text-align:center;min-height:95px;"><div class="flashfront"><b style="font-size:1.35rem;">${escapeHtml(w.eng)}</b><p style="font-size:.8rem;color:#71806e;">눌러서 뜻 확인</p></div><div class="flashback" style="display:none;"><b>${escapeHtml((w.meanings||[]).join(' / '))}</b></div></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;"><button class="folder-btn" onclick="moveFlashcard(-1)">이전</button><span>${studyCardIndex+1} / ${studyCardWords.length}</span><button class="folder-btn" onclick="moveFlashcard(1)">다음</button></div>`; }
+    function moveFlashcard(delta) { studyCardIndex=(studyCardIndex+delta+studyCardWords.length)%studyCardWords.length; renderFlashcard(); }
+    function startDueReview() { const keys=Object.entries(personalLearning.review||{}).filter(([k,v])=>v.dueAt<=Date.now()).map(([k])=>k); startPersonalWordQuiz(keys,'복습'); }
+    function startPersonalWrongQuiz() { startPersonalWordQuiz(Object.keys(personalLearning.wrongWords||{}),'오답노트'); }
+    function startPersonalWordQuiz(keys,label) {
+        const unique=[...new Set(keys)];
+        const selected=unique.map(key=>words.find(w=>String(w.eng).toLowerCase()===key) || (personalLearning.wrongWords[key] ? {eng:personalLearning.wrongWords[key].eng,meanings:personalLearning.wrongWords[key].meanings||[]} : (personalLearning.review[key]&&personalLearning.review[key].wordData ? {eng:personalLearning.review[key].wordData.eng,meanings:personalLearning.review[key].wordData.meanings||[]} : null))).filter(w=>w&&w.eng);
+        const pool=buildQuizPool('meaning',selected);
+        if(pool.length===1){studyCardWords=selected;studyCardIndex=0;switchTab('study',document.querySelector('.nav-btn[onclick*="study"]'));renderStudyRoom();const target=document.getElementById('flashcardArea');if(target){studyCardWords=selected;renderFlashcard();}alert(label+' 대상 단어가 1개라 플래시카드로 보여드릴게요.');return;}
+        if(pool.length<2){alert(label+'할 단어가 부족해요. 뜻이 등록된 단어가 1개 이상 필요합니다.');return;}
+        quizList=pool.slice().sort(()=>Math.random()-.5).slice(0,Math.min(10,pool.length));activeQuizPool=pool;currentQuizIndex=0;quizScore=0;switchTab('quiz',document.querySelector('.nav-btn[onclick*="quiz"]'));showQuestion(activeQuizPool);
     }
 
     function updateActiveView() {
         const activeTab = document.querySelector('.tab-content.active').id;
         if (activeTab === 'tab-list') renderWordList();
         if (activeTab === 'tab-quiz') renderQuizSetup();
+        if (activeTab === 'tab-study') renderStudyRoom();
     }
 
     // ===== Excel word import (free, client-side parsing) =====
@@ -2972,12 +3156,16 @@ measurementId: "G-P34YLD61N1"
       const previousWords = words.slice();
       words = words.concat(additions);
       try {
-        // Existing app storage shape and Firestore folder are intentionally reused.
-        const timestamp = new Date().toLocaleString();
-        const previousSnapshot = histories.length ? histories[0].wordsSnapshot : previousWords;
-        histories.unshift({ id:'hist_excel_'+Date.now(), time:timestamp, editor:editorName, summary:`엑셀 단어 가져오기 (${additions.length}개 등록)`, diffHtml:`엑셀에서 ${additions.length}개 단어를 등록했습니다.`, wordsSnapshot:JSON.parse(JSON.stringify(words)) });
-        if(histories.length>20)histories.pop();
-        await db.collection('vocab_folders').doc(currentFolder).set({words, histories, reports, updatedAt:new Date()});
+        const historyItem = {
+          id: 'hist_excel_' + Date.now(), time: new Date().toLocaleString('ko-KR'), editor: editorName,
+          summary: `엑셀 단어 가져오기 (${additions.length}개 등록)`,
+          diffHtml: `엑셀에서 ${additions.length}개 단어를 등록했습니다.`,
+          wordsSnapshot: JSON.parse(JSON.stringify(words))
+        };
+        histories.unshift(historyItem);
+        histories = histories.slice(0,100);
+        await db.collection('vocab_folders').doc(currentFolder).set({ words, reports, updatedAt:new Date() }, { merge:true });
+        await persistHistoryItem(historyItem);
         localStorage.setItem('vocab_folder_'+currentFolder, JSON.stringify(words));
         localStorage.setItem('vocab_history_'+currentFolder, JSON.stringify(histories));
         localStorage.setItem('vocab_reports_'+currentFolder, JSON.stringify(reports));
@@ -3004,7 +3192,9 @@ measurementId: "G-P34YLD61N1"
         if (tabName === 'list') {
             renderWordList();
         } else if (tabName === 'quiz') {
-            startQuiz();
+            renderQuizSetup();
+        } else if (tabName === 'study') {
+            renderStudyRoom();
         }
     }
 
@@ -3045,6 +3235,10 @@ measurementId: "G-P34YLD61N1"
 
         if (!eng) {
             alert('영어 단어를 입력해주세요!');
+            return;
+        }
+        if (words.some(w => String(w.eng || '').trim().toLowerCase() === eng.toLowerCase())) {
+            alert(`'${eng}'은(는) 이미 이 단어장에 등록되어 있어요. 기존 단어를 편집해 주세요.`);
             return;
         }
 
@@ -3147,6 +3341,10 @@ measurementId: "G-P34YLD61N1"
             alert('영어 단어를 입력해주세요!');
             return;
         }
+        if (words.some((w, i) => i !== index && String(w.eng || '').trim().toLowerCase() === newEng.toLowerCase())) {
+            alert(`'${newEng}'은(는) 이미 이 단어장에 등록되어 있어요. 다른 단어 이름을 입력해 주세요.`);
+            return;
+        }
 
         const newMeanings = [];
         meaningInputs.forEach(input => {
@@ -3174,7 +3372,7 @@ measurementId: "G-P34YLD61N1"
             }
         });
 
-        words[index] = { eng: newEng, meanings: newMeanings, examples: newExamples, translations: newTranslations, answers: newAnswers };
+        words[index] = { ...words[index], eng: newEng, meanings: newMeanings, examples: newExamples, translations: newTranslations, answers: newAnswers };
         saveWordsWithHistory(summary);
         closeEditModal();
         renderWordList();
@@ -3314,7 +3512,7 @@ measurementId: "G-P34YLD61N1"
                     const ref = db.collection('vocab_folders').doc(targetName);
                     const existingDoc = await ref.get();
                     if (existingDoc.exists) { alert('같은 이름의 문서가 이미 존재합니다. 다른 이름을 입력해 주세요.'); return; }
-                    await ref.set({ words: JSON.parse(JSON.stringify(selected)), histories: [], reports: [], updatedAt: new Date() });
+                    await ref.set({ words: JSON.parse(JSON.stringify(selected)), reports: [], updatedAt: new Date() });
                 } else {
                     if (localStorage.getItem('vocab_folder_' + targetName) !== null) { alert('같은 이름의 로컬 문서가 이미 존재합니다. 다른 이름을 입력해 주세요.'); return; }
                     localStorage.setItem('vocab_folder_' + targetName, JSON.stringify(selected));
@@ -3576,9 +3774,12 @@ measurementId: "G-P34YLD61N1"
             return;
         }
 
+        const posFilter = document.getElementById('posFilter')?.value || 'all';
         let displayWords = words.filter(itemObj => {
-            if (!searchKeyword) return true;
-            return itemObj.eng.toLowerCase().includes(searchKeyword) || itemObj.meanings.some(m => m.toLowerCase().includes(searchKeyword));
+            const textMatch = !searchKeyword || String(itemObj.eng||'').toLowerCase().includes(searchKeyword) || (itemObj.meanings||[]).some(m => String(m).toLowerCase().includes(searchKeyword));
+            const posMatch = posFilter === 'all' || (itemObj.meanings||[]).some(m => String(m).includes('['+posFilter+']'));
+            const favoriteMatch = !favoritesOnlyMode || isFavoriteWord(itemObj.eng);
+            return textMatch && posMatch && favoriteMatch;
         });
 
         if (sortBy === 'alpha') {
@@ -3603,7 +3804,7 @@ measurementId: "G-P34YLD61N1"
 
             item.innerHTML = `
                 <div class="word-info">
-                    <div class="eng">${escapeHtml(itemObj.eng)}</div>
+                    <div class="eng">${escapeHtml(itemObj.eng)} ${isFavoriteWord(itemObj.eng)?'<span style="color:#b58a36;font-size:.82rem;">★</span>':''}</div>
                     <div class="mea">뜻: ${escapeHtml(itemObj.meanings.join(', '))}</div>
                     ${exHtml}
                 </div>
@@ -3614,6 +3815,7 @@ measurementId: "G-P34YLD61N1"
             actionDiv.innerHTML = `
                 <button class="edit-btn" onclick="openEditModalByObject('${itemObj.eng}')">편집</button>
                 <button class="delete-btn" onclick="deleteWord(${originalIndex})">삭제</button>
+                <button class="folder-btn" onclick="toggleFavoriteByIndex(${originalIndex})">${isFavoriteWord(itemObj.eng)?'★ 즐겨찾기 해제':'☆ 즐겨찾기'}</button>
                 <button class="report-btn" onclick="openReportModal('${escapeHtml(itemObj.eng)}')">신고</button>
             `;
             item.appendChild(actionDiv);
@@ -3797,6 +3999,7 @@ measurementId: "G-P34YLD61N1"
         const msgBox = document.getElementById('quizResultMsg');
         msgBox.style.display = 'block';
         const correct = normalizeQuizText(choiceText) === normalizeQuizText(q.answer);
+        recordLearningAnswer(q, correct);
         const isMeaning = q.quizType === 'meaning';
         const isWordMeaning = q.quizType === 'wordMeaning';
         const isSpelling = q.quizType === 'spelling';
